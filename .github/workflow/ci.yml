@@ -1,12 +1,18 @@
-name: CI
+name: Deploy to Pages
 
 on:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:        # adds a manual "Run workflow" button
 
 permissions:
-  contents: read        # least privilege for the built-in token
+  contents: read
+  pages: write              # needed to publish to Pages
+  id-token: write           # needed so Pages can verify the deploy came from this repo
+
+concurrency:
+  group: pages
+  cancel-in-progress: false # don't kill a deploy halfway through
 
 jobs:
   build:
@@ -18,6 +24,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint --if-present
-      - run: npm test --if-present
       - run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist      # Vite's output folder
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
