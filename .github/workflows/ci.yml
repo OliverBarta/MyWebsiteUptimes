@@ -3,16 +3,16 @@ name: Deploy to Pages
 on:
   push:
     branches: [main]
-  workflow_dispatch:        # adds a manual "Run workflow" button
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write              # needed to publish to Pages
-  id-token: write           # needed so Pages can verify the deploy came from this repo
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: false # don't kill a deploy halfway through
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -27,7 +27,7 @@ jobs:
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: ./dist      # Vite's output folder
+          path: ./dist
 
   deploy:
     needs: build

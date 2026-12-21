@@ -5,8 +5,7 @@ function App() {
 
   return (
     <>
-      <div>hello</div>
-      <div>world  </div>
+      <div>Currently unavailable</div>
     </>
   )
 }
