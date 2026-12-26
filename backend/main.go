@@ -5,6 +5,11 @@ import (
 	"net/http"
 	"time"
 	"sync"
+	"github.com/jackc/pgx/v5"
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
 )
 
 var wg = sync.WaitGroup{}
@@ -23,14 +28,49 @@ func printStatusCodeAndTimeTaken(url string) {
 	fmt.Println(url, ":", resp.StatusCode, timeTaken)
 }
 
-func main() {
-	startTime := time.Now()
-	urls := [4]string{"https://oliverbarta.github.io/MyWebsiteUptimes/", "https://book-site-six-zeta.vercel.app", "https://oliverbarta.github.io/CV-nametag/", "https://oliverbarta.github.io/NOTHINGG"}
+func loadURLs(ctx context.Context) ([]string, error) {
+	conn, err := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close(ctx)
+
+	rows, err := conn.Query(ctx, "SELECT url FROM sites_to_monitor")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func checkAll(ctx context.Context) {
+	urls, err := loadURLs(ctx)
+	if err != nil {
+		fmt.Println("Could not load URLs:", err)
+		os.Exit(1)
+	}
 	
 	for _, url := range urls {
 		wg.Add(1)
 		go printStatusCodeAndTimeTaken(url)
 	}
 	wg.Wait()
-	fmt.Println("Run time: ", time.Since(startTime))
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	ticker := time.NewTicker(60 * time.Second)
+	defer ticker.Stop()
+
+	checkAll(ctx)
+	for {
+		select {
+			case <-ticker.C:
+				checkAll(ctx)
+			case <-ctx.Done():
+				fmt.Println("Shutting down")
+				return
+		}
+	}
 }

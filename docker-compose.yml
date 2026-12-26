@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:18-alpine        # official Postgres image, no Dockerfile needed
+    environment:
+      POSTGRES_USER: pulse
+      POSTGRES_PASSWORD: pulse       # fine on your Mac only; we'll move it to a .env file later
+      POSTGRES_DB: pulse
+    ports:
+      - "5432:5432"                  # your Mac's port 5432 -> the container's port 5432
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pulse", "-d", "pulse"]
+      interval: 5s
+      retries: 5
+  checker:
+    build: ./backend                 # build from your Dockerfile
+    environment:
+      DATABASE_URL: postgres://pulse:pulse@db:5432/pulse
+    depends_on:
+      db:
+        condition: service_healthy   # wait for the healthcheck
+    restart: unless-stopped   # restart it if it crashes or the computer reboots
+volumes:
+  pgdata:
+
+  

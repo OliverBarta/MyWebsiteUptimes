@@ -1,10 +1,8 @@
-# Start from an image that has Go
-FROM golang:1.27-alpine
-# Work in this folder inside the image
+FROM golang:1.27-alpine AS build
 WORKDIR /app
-# Copy your code in
-COPY go.mod *.go ./
-# Compile it while building the image
-RUN go build -o /checker .
-# Run this when the container starts
+COPY go.mod go.sum *.go ./
+RUN CGO_ENABLED=0 go build -o /checker .
+
+FROM gcr.io/distroless/static
+COPY --from=build /checker /checker
 CMD ["/checker"]
